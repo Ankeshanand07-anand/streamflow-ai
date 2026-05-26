@@ -1,0 +1,10 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+input, select, textarea, button {
+  font-family: inherit; font-size: 13px;
+  border: 0.5px solid rgba(0,0,0,0.15); border-radius: 6px;
+  padding: 7px 10px; outline: none; width: 100%;
+  background: var(--bg-primary, #fff); color: inherit;
+}
+input:focus, select:focus { border-color: #1D9E75; box-shadow: 0 0 0 2px rgba(29,158,117,0.15); }
+button { width: auto; cursor: pointer; }

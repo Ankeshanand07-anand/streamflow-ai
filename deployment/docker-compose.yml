@@ -1,0 +1,121 @@
+# ============================================================
+# StreamFlow AI — docker-compose.yml
+# Full production stack: frontend + backend + postgres + redis
+# ============================================================
+
+version: "3.9"
+
+services:
+  # ----------------------------------------------------------
+  # PostgreSQL database
+  # ----------------------------------------------------------
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: streamflow
+      POSTGRES_USER: sf_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sf_user -d streamflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [sfnet]
+
+  # ----------------------------------------------------------
+  # Redis (alert queue + caching)
+  # ----------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save 60 1 --loglevel warning
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+    networks: [sfnet]
+
+  # ----------------------------------------------------------
+  # ML model training (one-shot job)
+  # ----------------------------------------------------------
+  ml-train:
+    build:
+      context: .
+      dockerfile: deployment/docker/Dockerfile.backend
+    command: python -m ml.pipelines.train
+    environment:
+      MODEL_DIR: /app/ml/models
+    volumes:
+      - mlmodels:/app/ml/models
+    networks: [sfnet]
+    profiles: [train]   # run with: docker compose --profile train up ml-train
+
+  # ----------------------------------------------------------
+  # FastAPI backend
+  # ----------------------------------------------------------
+  backend:
+    build:
+      context: .
+      dockerfile: deployment/docker/Dockerfile.backend
+    command: uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers 2
+    environment:
+      DATABASE_URL: postgresql+asyncpg://sf_user:${DB_PASSWORD:-changeme}@db:5432/streamflow
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+      MODEL_DIR: /app/ml/models
+      OPENWEATHER_KEY: ${OPENWEATHER_KEY:-}
+      TWILIO_SID: ${TWILIO_SID:-}
+      TWILIO_TOKEN: ${TWILIO_TOKEN:-}
+      SENDGRID_KEY: ${SENDGRID_KEY:-}
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - mlmodels:/app/ml/models:ro
+    depends_on:
+      db:    { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks: [sfnet]
+    restart: unless-stopped
+
+  # ----------------------------------------------------------
+  # React frontend (Nginx)
+  # ----------------------------------------------------------
+  frontend:
+    build:
+      context: .
+      dockerfile: deployment/docker/Dockerfile.frontend
+    environment:
+      VITE_API_URL: /api
+    depends_on:
+      backend: { condition: service_healthy }
+    networks: [sfnet]
+    restart: unless-stopped
+
+  # ----------------------------------------------------------
+  # Nginx reverse proxy
+  # ----------------------------------------------------------
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deployment/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deployment/nginx/certs:/etc/nginx/certs:ro
+    depends_on: [frontend, backend]
+    networks: [sfnet]
+    restart: unless-stopped
+
+networks:
+  sfnet:
+    driver: bridge
+
+volumes:
+  pgdata:
+  redisdata:
+  mlmodels:
