@@ -86,61 +86,7 @@ streamflow-ai/
 
 ---
 
-## ⚡ Quick Start
 
-### Option 1 — Docker (recommended, one command)
-
-```bash
-git clone https://github.com/your-org/streamflow-ai
-cd streamflow-ai
-cp .env.example .env        # edit secrets
-docker compose up --build
-# Visit http://localhost
-```
-
-### Option 2 — Local development
-
-**Backend:**
-```bash
-cd backend
-pip install -r requirements.txt
-# Train ML models first:
-cd ..
-python -m ml.train
-# Start API:
-uvicorn backend.main:app --reload --port 8000
-```
-
-**Frontend:**
-```bash
-cd frontend
-npm install
-npm run dev
-# Visit http://localhost:5173
-```
-
----
-
-## ☁️ Cloud Deployment
-
-### Frontend → Vercel (free tier)
-```bash
-cd frontend
-npx vercel --prod
-```
-Set env var: `VITE_API_URL=https://your-backend.railway.app`
-
-### Backend → Railway
-1. Connect GitHub repo to Railway
-2. Set root directory: `/`
-3. Build command: `pip install -r backend/requirements.txt`
-4. Start command: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
-5. Add environment variables from `.env.example`
-
-### Database → Railway PostgreSQL (or Supabase)
-- Railway auto-provides `DATABASE_URL`
-
----
 
 ## 🤖 ML Pipeline Details
 
@@ -187,22 +133,5 @@ Full docs: `http://localhost:8000/api/docs`
 
 ---
 
-## 🏆 Hackathon Highlights
-
-- **Real-world applicability:** Designed for India's National Disaster Management Authority (NDMA) and Central Water Commission (CWC) use cases
-- **Interpretability:** Every prediction has SHAP feature importance — judges and users can trust *why* the model is predicting a flood
-- **Scalability:** Microservice-ready, Docker + CI/CD, horizontal scaling via Uvicorn workers
-- **Professional UX:** Live dashboard, dark/light mode, WebSocket real-time data, animated risk badges
-- **Bonus:** AI chatbot assistant endpoint ready, GIS map integration (Leaflet), PWA manifest included
-
----
-
-## 👥 Team
-
-Built for the **StreamFlow Prediction Challenge** hackathon.
-
----
-
-## 📄 License
 
 MIT — free to use, modify, and deploy.
